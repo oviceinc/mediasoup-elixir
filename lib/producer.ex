@@ -73,7 +73,7 @@ defmodule Mediasoup.Producer do
     GenServer.stop(pid)
   end
 
-  @spec dump(t) :: map
+  @spec dump(t) :: map | NifWrap.call_error()
   @doc """
   Dump internal stat for Producer.
   """
@@ -81,7 +81,7 @@ defmodule Mediasoup.Producer do
     NifWrap.call(pid, {:dump, []})
   end
 
-  @spec pause(t) :: {:ok} | {:error}
+  @spec pause(t) :: {:ok} | {:error} | NifWrap.call_error()
   @doc """
   Pauses the producer (no RTP is sent to its associated consumers). Triggers a "producerpause" event in all its associated consumers.
   https://mediasoup.org/documentation/v3/mediasoup/api/#producer-pause
@@ -90,7 +90,7 @@ defmodule Mediasoup.Producer do
     NifWrap.call(pid, {:pause, []})
   end
 
-  @spec resume(t) :: {:ok} | {:error}
+  @spec resume(t) :: {:ok} | {:error} | NifWrap.call_error()
   @doc """
   Resumes the producer (RTP is sent again to its associated consumers). Triggers a "producerresume" event in all its associated consumers.
   https://mediasoup.org/documentation/v3/mediasoup/api/#producer-resume
@@ -99,7 +99,7 @@ defmodule Mediasoup.Producer do
     NifWrap.call(pid, {:resume, []})
   end
 
-  @spec score(t) :: list() | {:error}
+  @spec score(t) :: list() | {:error} | NifWrap.call_error()
   @doc """
   The score of each RTP stream being received, representing their tranmission quality.
   https://mediasoup.org/documentation/v3/mediasoup/api/#producer-score
@@ -123,14 +123,10 @@ defmodule Mediasoup.Producer do
   Tells whether the given producer is closed on the local node.
   """
   def closed?(%Producer{pid: pid}) do
-    !Process.alive?(pid) ||
-      case NifWrap.call(pid, {:closed?, []}) do
-        {:error, :terminated} -> true
-        result -> result
-      end
+    NifWrap.closed?(pid)
   end
 
-  @spec paused?(t) :: boolean() | {:error}
+  @spec paused?(t) :: boolean() | {:error} | NifWrap.call_error()
   @doc """
   Whether the producer is paused.
   https://mediasoup.org/documentation/v3/mediasoup/api/#producer-paused
@@ -146,7 +142,7 @@ defmodule Mediasoup.Producer do
           | :on_video_orientation_change
           | :on_score
 
-  @spec event(t, pid, event_types :: [event_type]) :: {:ok} | {:error, :terminated}
+  @spec event(t, pid, event_types :: [event_type]) :: {:ok} | NifWrap.call_error()
   @doc """
   Starts observing event.
   """

@@ -51,17 +51,32 @@ defmodule Mediasoup.NifWrap do
     end
   end
 
-  defmacro call(pid, args) do
-    quote do
-      try do
-        case GenServer.call(unquote(pid), unquote(args)) do
-          {:raise_error, e} -> raise e
-          {:error} -> :error
-          result -> result
-        end
-      catch
-        :exit, e -> {:error, :terminated}
-      end
+  @type call_error :: {:error, :terminated | :timeout}
+  @default_timeout 5_000
+
+  @doc """
+  A timeout means the caller stopped waiting. The operation may still complete.
+  """
+  def call(pid, args, timeout \\ @default_timeout) do
+    case GenServer.call(pid, args, timeout) do
+      {:raise_error, e} -> raise e
+      {:error} -> :error
+      result -> result
+    end
+  catch
+    :exit, {:timeout, {GenServer, :call, _}} -> {:error, :timeout}
+    :exit, {_, {GenServer, :call, _}} -> {:error, :terminated}
+  end
+
+  @doc """
+  Checks the native resource, falling back to local process liveness on timeout.
+  """
+  @spec closed?(pid(), timeout()) :: boolean()
+  def closed?(pid, timeout \\ @default_timeout) do
+    case call(pid, {:closed?, []}, timeout) do
+      {:error, :terminated} -> true
+      {:error, :timeout} -> node(pid) == node() and not Process.alive?(pid)
+      closed -> closed
     end
   end
 

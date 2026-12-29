@@ -9,10 +9,10 @@ defmodule Mediasoup.TestUtil do
       ExUnit.configuration() |> Keyword.fetch!(:include) |> Enum.member?(:leakcheck)
 
     if with_leakcheck do
-      Registry.start_link(keys: :unique, name: Mediasoup.Worker.Registry)
+      {:ok, registry} = Registry.start_link(keys: :duplicate, name: Mediasoup.Worker.Registry)
 
       ExUnit.Callbacks.on_exit(fn ->
-        ref = Process.monitor(Mediasoup.Worker.Registry)
+        ref = Process.monitor(registry)
         assert_receive {:DOWN, ^ref, _, _, _}, 1000
       end)
     end
@@ -31,11 +31,26 @@ defmodule Mediasoup.TestUtil do
           assert_receive {:DOWN, ^ref, _, _, _}, 1000
         end
 
-        Process.sleep(1)
-        assert Mediasoup.Worker.worker_count() === 0
+        assert_worker_count(0)
       end)
     end
 
     :ok
+  end
+
+  # The native on_close callback can run after the worker process exits.
+  def assert_worker_count(expected) do
+    wait_for_worker_count(expected, System.monotonic_time(:millisecond) + 1_000)
+  end
+
+  defp wait_for_worker_count(expected, deadline) do
+    count = Mediasoup.Worker.worker_count()
+
+    if count != expected and System.monotonic_time(:millisecond) < deadline do
+      Process.sleep(5)
+      wait_for_worker_count(expected, deadline)
+    else
+      assert count === expected
+    end
   end
 end

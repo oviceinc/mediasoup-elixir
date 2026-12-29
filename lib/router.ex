@@ -124,15 +124,11 @@ defmodule Mediasoup.Router do
   Tells whether the given router is closed on the local node.
   """
   def closed?(%Router{pid: pid}) do
-    !Process.alive?(pid) ||
-      case NifWrap.call(pid, {:closed?, []}) do
-        {:error, :terminated} -> true
-        result -> result
-      end
+    NifWrap.closed?(pid)
   end
 
   @spec create_webrtc_transport(t, WebRtcTransport.create_option()) ::
-          {:ok, WebRtcTransport.t()} | {:error, String.t()}
+          {:ok, WebRtcTransport.t()} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Creates a new webrtc transport.
   https://mediasoup.org/documentation/v3/mediasoup/api/#router-createWebRtcTransport
@@ -150,7 +146,7 @@ defmodule Mediasoup.Router do
   end
 
   @spec create_plain_transport(t, PlainTransport.create_option()) ::
-          {:ok, PlainTransport.t()} | {:error, String.t()}
+          {:ok, PlainTransport.t()} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Creates a new webrtc transport.
   https://mediasoup.org/documentation/v3/mediasoup/api/#router-createPlainTransport
@@ -168,7 +164,7 @@ defmodule Mediasoup.Router do
   end
 
   @spec pipe_producer_to_router(t, producer_id :: String.t(), PipeToRouterOptions.t()) ::
-          {:ok, PipeToRouterResult.t()} | {:error, String.t()}
+          {:ok, PipeToRouterResult.t()} | {:error, String.t()} | NifWrap.call_error()
 
   @doc """
   Pipes the given media producer into another router.
@@ -217,7 +213,7 @@ defmodule Mediasoup.Router do
   end
 
   @spec pipe_data_producer_to_router(t, data_producer_id :: String.t(), PipeToRouterOptions.t()) ::
-          {:ok, PipeToRouterResult.t()} | {:error, String.t()}
+          {:ok, PipeToRouterResult.t()} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Pipes the given data producer into another router.
   https://mediasoup.org/documentation/v3/mediasoup/api/#router-pipeToRouter
@@ -279,7 +275,7 @@ defmodule Mediasoup.Router do
   @spec create_pipe_transport(
           Router.t(),
           PipeTransport.Options.t()
-        ) :: {:ok, PipeTransport.t()} | {:error, String.t()}
+        ) :: {:ok, PipeTransport.t()} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Creates a new pipe transport.
   https://mediasoup.org/documentation/v3/mediasoup/api/#router-createPipeTransport
@@ -294,7 +290,7 @@ defmodule Mediasoup.Router do
   https://mediasoup.org/documentation/v3/mediasoup/api/#router-canConsume
   """
   def can_consume?(%Router{pid: pid}, producer_id, rtp_capabilities) do
-    NifWrap.call(pid, {:can_consume?, [producer_id, rtp_capabilities]})
+    NifWrap.call(pid, {:can_consume?, [producer_id, rtp_capabilities]}) == true
   end
 
   @spec rtp_capabilities(t) :: Router.rtpCapabilities()
@@ -306,7 +302,7 @@ defmodule Mediasoup.Router do
     NifWrap.call(pid, {:rtp_capabilities, []})
   end
 
-  @spec dump(t) :: map | {:error}
+  @spec dump(t) :: map | {:error} | NifWrap.call_error()
   @doc """
   Dump internal stat for Router.
   """
@@ -318,7 +314,7 @@ defmodule Mediasoup.Router do
           :on_close
           | :on_dead
 
-  @spec event(t, pid, event_types :: [event_type]) :: {:ok} | {:error, :terminated}
+  @spec event(t, pid, event_types :: [event_type]) :: {:ok} | NifWrap.call_error()
   @doc """
   Starts observing event.
   """
@@ -542,6 +538,9 @@ defmodule Mediasoup.Router do
       nil ->
         create_pipe_transport_pair(router, option)
 
+      {:error, _} = error ->
+        error
+
       pair ->
         {:ok, pair}
     end
@@ -599,18 +598,15 @@ defmodule Mediasoup.Router do
                sctp_default_stream_buffered_amount_low_threshold,
              enable_rtx: enable_rtx,
              enable_srtp: enable_srtp
-           }) do
-      %{local_port: local_port} = PipeTransport.tuple(local_pipe_transport)
-      %{local_port: remote_port} = PipeTransport.tuple(remote_pipe_transport)
-
-      with {:ok} <-
-             PipeTransport.connect(local_pipe_transport, %{ip: remote_ip, port: remote_port}),
-           {:ok} <-
-             PipeTransport.connect(remote_pipe_transport, %{ip: local_ip, port: local_port}) do
-        pair = %{local: local_pipe_transport, remote: remote_pipe_transport}
-        put_pipe_transport_pair(router, option, pair)
-        {:ok, pair}
-      end
+           }),
+         %{local_port: local_port} <- PipeTransport.tuple(local_pipe_transport),
+         %{local_port: remote_port} <- PipeTransport.tuple(remote_pipe_transport),
+         {:ok} <-
+           PipeTransport.connect(local_pipe_transport, %{ip: remote_ip, port: remote_port}),
+         {:ok} <- PipeTransport.connect(remote_pipe_transport, %{ip: local_ip, port: local_port}),
+         pair = %{local: local_pipe_transport, remote: remote_pipe_transport},
+         :ok <- put_pipe_transport_pair(router, option, pair) do
+      {:ok, pair}
     end
   end
 end

@@ -75,6 +75,25 @@ defmodule RouterTest do
     if Process.alive?(router.pid), do: Mediasoup.Router.close(router)
   end
 
+  test "a slow router times out without being reported as closed", %{worker: worker} do
+    alias Mediasoup.{NifWrap, Router, Worker}
+
+    {:ok, router} = Worker.create_router(worker, %{mediaCodecs: []})
+    :ok = :sys.suspend(router.pid)
+
+    try do
+      assert {:error, :timeout} = NifWrap.call(router.pid, {:closed?, []}, 1)
+      assert NifWrap.closed?(router.pid, 1) == false
+    after
+      :sys.resume(router.pid)
+    end
+
+    refute Router.closed?(router)
+    Router.close(router)
+    assert {:error, :terminated} = Router.dump(router)
+    assert Router.closed?(router)
+  end
+
   test "closed?/1 returns correct status", %{worker: worker} do
     {:ok, router} =
       Mediasoup.Worker.create_router(worker, %{

@@ -68,34 +68,44 @@ defmodule WorkerTest do
   test "worker leak check" do
     {:ok, worker} = Mediasoup.Worker.start_link()
     Mediasoup.Worker.close(worker)
-    Process.sleep(1)
-    assert Mediasoup.Worker.worker_count() === 0
+    assert_worker_count(0)
   end
 
   @tag :leakcheck
   test "worker leak check concurrency" do
-    1..100
-    |> Task.async_stream(
-      fn _ ->
-        {:ok, worker} = Mediasoup.Worker.start_link()
-        Mediasoup.Worker.close(worker)
-      end,
-      max_concurrency: 8,
-      timeout: 10_000
-    )
+    results =
+      Task.async_stream(
+        1..100,
+        fn _ ->
+          {:ok, worker} = Mediasoup.Worker.start_link()
+          Mediasoup.Worker.close(worker)
+        end,
+        ordered: false,
+        max_concurrency: 8,
+        timeout: 10_000
+      )
 
-    Process.sleep(1)
-    assert Mediasoup.Worker.worker_count() === 0
+    assert Enum.count(results, &(&1 == {:ok, :ok})) == 100
+    assert_worker_count(0)
   end
 
-  test "register to registry" do
-    Registry.start_link(keys: :unique, name: Mediasoup.Worker.Registry)
+  test "registry tracks every live worker under :id" do
+    alias Mediasoup.Worker
 
-    {:ok, worker} = Mediasoup.Worker.start_link()
+    unless Process.whereis(Worker.Registry) do
+      start_supervised!({Registry, keys: :duplicate, name: Worker.Registry})
+    end
 
-    assert 1 <= Registry.lookup(Mediasoup.Worker.Registry, :id) |> Enum.count()
+    {:ok, first} = Worker.start_link()
+    {:ok, second} = Worker.start_link()
 
-    Mediasoup.Worker.close(worker)
+    assert Map.new(Registry.lookup(Worker.Registry, :id)) == %{
+             first => Worker.id(first),
+             second => Worker.id(second)
+           }
+
+    Worker.close(first)
+    Worker.close(second)
   end
 
   test "id/1 returns the correct id" do
@@ -118,9 +128,7 @@ defmodule WorkerTest do
     {:ok, worker} = Mediasoup.Worker.start_link()
     assert Mediasoup.Worker.worker_count() == initial_count + 1
     Mediasoup.Worker.close(worker)
-    # Wait for worker to close
-    Process.sleep(10)
-    assert Mediasoup.Worker.worker_count() == initial_count
+    assert_worker_count(initial_count)
   end
 
   test "event/3 registers event listener" do

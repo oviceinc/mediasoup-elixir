@@ -82,14 +82,10 @@ defmodule Mediasoup.WebRtcServer do
   Tells whether the given WebRtcServer is closed on the local node.
   """
   def closed?(%WebRtcServer{pid: pid}) do
-    !Process.alive?(pid) ||
-      case NifWrap.call(pid, {:closed?, []}) do
-        {:error, :terminated} -> true
-        result -> result
-      end
+    NifWrap.closed?(pid)
   end
 
-  @spec dump(t) :: any | {:error, :terminated}
+  @spec dump(t) :: any | NifWrap.call_error()
   @doc """
   Dump internal stat for WebRtcServer.
   """

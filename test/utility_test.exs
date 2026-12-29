@@ -56,14 +56,14 @@ defmodule Mediasoup.EventListenerTest do
   test "send/3 sends message to listeners" do
     listener = Mediasoup.EventListener.new()
     listener = Mediasoup.EventListener.add(listener, self(), [:on_close])
-    Mediasoup.EventListener.send(listener, :on_close, {:on_close})
+    assert :ok = Mediasoup.EventListener.send(listener, :on_close, {:on_close})
     assert_receive {:on_close}
   end
 
   test "send/3 does not send message for unregistered events" do
     listener = Mediasoup.EventListener.new()
     listener = Mediasoup.EventListener.add(listener, self(), [:on_pause])
-    Mediasoup.EventListener.send(listener, :on_close, {:on_close})
+    assert :ok = Mediasoup.EventListener.send(listener, :on_close, {:on_close})
     refute_receive {:on_close}, 100
   end
 

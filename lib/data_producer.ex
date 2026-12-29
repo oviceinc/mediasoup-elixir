@@ -48,15 +48,11 @@ defmodule Mediasoup.DataProducer do
 
   @spec closed?(t) :: boolean
   def closed?(%DataProducer{pid: pid}) do
-    !Process.alive?(pid) ||
-      case NifWrap.call(pid, {:closed?, []}) do
-        {:error, :terminated} -> true
-        result -> result
-      end
+    NifWrap.closed?(pid)
   end
 
   @type event_type :: :on_close
-  @spec event(t, pid, event_types :: [event_type]) :: {:ok} | {:error, :terminated}
+  @spec event(t, pid, event_types :: [event_type]) :: {:ok} | NifWrap.call_error()
   def event(%DataProducer{pid: pid}, listener, event_types \\ [:on_close]) do
     NifWrap.call(pid, {:event, listener, event_types})
   end

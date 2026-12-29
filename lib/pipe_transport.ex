@@ -108,15 +108,11 @@ defmodule Mediasoup.PipeTransport do
   Tells whether the given PipeTransport is closed on the local node.
   """
   def closed?(%PipeTransport{pid: pid}) do
-    !Process.alive?(pid) ||
-      case NifWrap.call(pid, {:closed?, []}) do
-        {:error, :terminated} -> true
-        result -> result
-      end
+    NifWrap.closed?(pid)
   end
 
   @spec consume(t, Consumer.Options.t() | map()) ::
-          {:ok, Consumer.t()} | {:error, String.t() | :terminated}
+          {:ok, Consumer.t()} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Instructs the router to send audio or video RTP (or SRTP depending on the transport class). This is the way to extract media from mediasoup.
   https://mediasoup.org/documentation/v3/mediasoup/api/#transport-consume
@@ -130,7 +126,7 @@ defmodule Mediasoup.PipeTransport do
   end
 
   @spec consume_data(t, DataConsumer.Options.t() | map()) ::
-          {:ok, DataConsumer.t()} | {:error, String.t() | :terminated}
+          {:ok, DataConsumer.t()} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Instructs the router to send data messages to the endpoint via SCTP protocol or directly to the Rust process if the transport is a DirectTransport.
   https://mediasoup.org/documentation/v3/mediasoup/api/#transport-consumedata
@@ -143,7 +139,8 @@ defmodule Mediasoup.PipeTransport do
     consume_data(transport, DataConsumer.Options.from_map(option))
   end
 
-  @spec connect(t, option :: connect_option()) :: {:ok} | {:error, String.t() | :terminated}
+  @spec connect(t, option :: connect_option()) ::
+          {:ok} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Provides the pipe RTP transport with the remote parameters.
   https://mediasoup.org/documentation/v3/mediasoup/api/#pipeTransport-connect
@@ -153,7 +150,7 @@ defmodule Mediasoup.PipeTransport do
   end
 
   @spec produce(t, Producer.Options.t() | map()) ::
-          {:ok, Producer.t()} | {:error, String.t() | :terminated}
+          {:ok, Producer.t()} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Instructs the router to receive audio or video RTP (or SRTP depending on the transport class). This is the way to inject media into mediasoup.
   https://mediasoup.org/documentation/v3/mediasoup/api/#transport-produce
@@ -167,7 +164,7 @@ defmodule Mediasoup.PipeTransport do
   end
 
   @spec produce_data(t, DataProducer.Options.t() | map()) ::
-          {:ok, DataProducer.t()} | {:error, String.t() | :terminated}
+          {:ok, DataProducer.t()} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Instructs the router to receive data messages. Those messages can be delivered by an endpoint via SCTP protocol or can be directly sent from the Node.js application if the transport is a DirectTransport.
   https://mediasoup.org/documentation/v3/mediasoup/api/#transport-producedata
@@ -181,7 +178,7 @@ defmodule Mediasoup.PipeTransport do
   end
 
   @type transport_stat :: map
-  @spec get_stats(t) :: list(transport_stat) | {:error, :terminated}
+  @spec get_stats(t) :: list(transport_stat) | NifWrap.call_error()
   @doc """
   Returns current RTC statistics of the pipe transport.
   https://mediasoup.org/documentation/v3/mediasoup/api/#pipeTransport-getStats
@@ -193,7 +190,7 @@ defmodule Mediasoup.PipeTransport do
   @typedoc """
   https://mediasoup.org/documentation/v3/mediasoup/api/#TransportTuple
   """
-  @spec tuple(t) :: TransportTuple.t() | {:error, :terminated}
+  @spec tuple(t) :: TransportTuple.t() | NifWrap.call_error()
   @doc """
   The transport tuple. It refers to both RTP and RTCP since pipe transports use RTCP-mux by design.
   https://mediasoup.org/documentation/v3/mediasoup/api/#pipeTransport-tuple
@@ -215,7 +212,7 @@ defmodule Mediasoup.PipeTransport do
   end
 
   @spec sctp_parameters(Mediasoup.PipeTransport.t()) ::
-          sctp_parameters_t() | {:error, :terminated}
+          sctp_parameters_t() | NifWrap.call_error()
   @doc """
   Local SCTP parameters. Or undefined if SCTP is not enabled.
   https://mediasoup.org/documentation/v3/mediasoup/api/#pipeTransport-sctpParameters
@@ -225,7 +222,7 @@ defmodule Mediasoup.PipeTransport do
   end
 
   @spec srtp_parameters(Mediasoup.PipeTransport.t()) ::
-          srtp_parameters_t() | {:error, :terminated}
+          srtp_parameters_t() | NifWrap.call_error()
   @doc """
   Local SRTP parameters representing the crypto suite and key material used to encrypt sending RTP and SRTP.
   Those parameters must be given to the paired pipeTransport in the connect() method.
@@ -235,7 +232,7 @@ defmodule Mediasoup.PipeTransport do
     NifWrap.call(pid, {:srtp_parameters, []})
   end
 
-  @spec sctp_state(Mediasoup.PipeTransport.t()) :: String.t() | {:error, :terminated}
+  @spec sctp_state(Mediasoup.PipeTransport.t()) :: String.t() | NifWrap.call_error()
   @doc """
   Current SCTP state. Or undefined if SCTP is not enabled.
   https://mediasoup.org/documentation/v3/mediasoup/api/#pipeTransport-sctpState
@@ -244,7 +241,7 @@ defmodule Mediasoup.PipeTransport do
     NifWrap.call(pid, {:sctp_state, []})
   end
 
-  @spec dump(t) :: any | {:error, :terminated}
+  @spec dump(t) :: any | NifWrap.call_error()
   @doc """
   Dump internal stat for PipeTransport.
   """
@@ -257,7 +254,7 @@ defmodule Mediasoup.PipeTransport do
           | :on_sctp_state_change
           | :on_tuple
 
-  @spec event(t, pid, event_types :: [event_type]) :: {:ok} | {:error, :terminated}
+  @spec event(t, pid, event_types :: [event_type]) :: {:ok} | NifWrap.call_error()
   @doc """
   Starts observing event.
   """

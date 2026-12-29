@@ -80,6 +80,7 @@ defmodule Mediasoup.WebRtcTransport do
         listen_infos: map["listenInfos"],
         webrtc_server: map["webrtcServer"],
         listen: map["listen"],
+        port: map["port"],
         enable_udp: Map.get(map, "enableUdp", true),
         enable_tcp: Map.get(map, "enableTcp", nil),
         prefer_udp: Map.get(map, "preferUdp", false),
@@ -96,34 +97,12 @@ defmodule Mediasoup.WebRtcTransport do
       }
     end
 
-    defp protocols(%{
-           enable_udp: true,
-           enable_tcp: true,
-           prefer_udp: true
-         }) do
-      [:udp, :tcp]
+    defp protocols(%{enable_udp: true, enable_tcp: true} = options) do
+      if options.prefer_tcp && !options.prefer_udp, do: [:tcp, :udp], else: [:udp, :tcp]
     end
 
-    defp protocols(%{
-           enable_udp: true,
-           enable_tcp: true,
-           prefer_tcp: true
-         }) do
-      [:tcp, :udp]
-    end
-
-    defp protocols(%{
-           enable_tcp: true
-         }) do
-      [:tcp]
-    end
-
-    defp protocols(%{
-           enable_udp: true
-         }) do
-      [:udp]
-    end
-
+    defp protocols(%{enable_tcp: true}), do: [:tcp]
+    defp protocols(%{enable_udp: true}), do: [:udp]
     defp protocols(_), do: []
 
     def normalize(
@@ -228,15 +207,11 @@ defmodule Mediasoup.WebRtcTransport do
   Tells whether the given WebRtcTransport is closed on the local node.
   """
   def closed?(%WebRtcTransport{pid: pid}) do
-    !Process.alive?(pid) ||
-      case NifWrap.call(pid, {:closed?, []}) do
-        {:error, :terminated} -> true
-        result -> result
-      end
+    NifWrap.closed?(pid)
   end
 
   @spec consume(t, Consumer.Options.t() | map()) ::
-          {:ok, Consumer.t()} | {:error, String.t() | :terminated}
+          {:ok, Consumer.t()} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Instructs the router to send audio or video RTP (or SRTP depending on the transport class). This is the way to extract media from mediasoup.
   https://mediasoup.org/documentation/v3/mediasoup/api/#transport-consume
@@ -250,7 +225,7 @@ defmodule Mediasoup.WebRtcTransport do
   end
 
   @spec consume_data(t, DataConsumer.Options.t() | map()) ::
-          {:ok, DataConsumer.t()} | {:error, String.t() | :terminated}
+          {:ok, DataConsumer.t()} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Instructs the router to send data messages to the endpoint via SCTP protocol or directly to the Node.js process if the transport is a DirectTransport.
   https://mediasoup.org/documentation/v3/mediasoup/api/#transport-consumedata
@@ -264,7 +239,7 @@ defmodule Mediasoup.WebRtcTransport do
   end
 
   @spec produce(t, Producer.Options.t() | map()) ::
-          {:ok, Producer.t()} | {:error, String.t() | :terminated}
+          {:ok, Producer.t()} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Instructs the router to receive audio or video RTP (or SRTP depending on the transport class). This is the way to inject media into mediasoup.
   https://mediasoup.org/documentation/v3/mediasoup/api/#transport-produce
@@ -278,7 +253,7 @@ defmodule Mediasoup.WebRtcTransport do
   end
 
   @spec produce_data(t, DataProducer.Options.t() | map()) ::
-          {:ok, DataProducer.t()} | {:error, String.t() | :terminated}
+          {:ok, DataProducer.t()} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Instructs the router to receive data messages. Those messages can be delivered by an endpoint via SCTP protocol or can be directly sent from the Node.js application if the transport is a DirectTransport.
   https://mediasoup.org/documentation/v3/mediasoup/api/#transport-producedata
@@ -291,7 +266,7 @@ defmodule Mediasoup.WebRtcTransport do
     produce_data(transport, DataProducer.Options.from_map(option))
   end
 
-  @spec connect(t, connect_option()) :: {:ok} | {:error, String.t() | :terminated}
+  @spec connect(t, connect_option()) :: {:ok} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Provides the WebRTC transport with the endpoint parameters.
   https://mediasoup.org/documentation/v3/mediasoup/api/#webRtcTransport-connect
@@ -300,7 +275,7 @@ defmodule Mediasoup.WebRtcTransport do
     NifWrap.call(pid, {:connect, [option]})
   end
 
-  @spec ice_parameters(t) :: ice_parameter() | {:error, :terminated}
+  @spec ice_parameters(t) :: ice_parameter() | NifWrap.call_error()
   @doc """
   Local ICE parameters.
   https://mediasoup.org/documentation/v3/mediasoup/api/#webRtcTransport-iceParameters
@@ -309,7 +284,7 @@ defmodule Mediasoup.WebRtcTransport do
     NifWrap.call(pid, {:ice_parameters, []})
   end
 
-  @spec sctp_parameters(t) :: map() | {:error, :terminated}
+  @spec sctp_parameters(t) :: map() | NifWrap.call_error()
   @doc """
   Local SCTP parameters. Or undefined if SCTP is not enabled.
   https://mediasoup.org/documentation/v3/mediasoup/api/#webRtcTransport-sctpParameters
@@ -318,7 +293,7 @@ defmodule Mediasoup.WebRtcTransport do
     NifWrap.call(pid, {:sctp_parameters, []})
   end
 
-  @spec ice_candidates(t) :: list(any)
+  @spec ice_candidates(t) :: list(any) | NifWrap.call_error()
 
   @doc """
   Local ICE candidates.
@@ -328,7 +303,7 @@ defmodule Mediasoup.WebRtcTransport do
     NifWrap.call(pid, {:ice_candidates, []})
   end
 
-  @spec ice_role(t) :: String.t() | {:error, :terminated}
+  @spec ice_role(t) :: String.t() | NifWrap.call_error()
 
   @doc """
   Local ICE role. Due to the mediasoup ICE Lite design, this is always "controlled".
@@ -338,17 +313,17 @@ defmodule Mediasoup.WebRtcTransport do
     NifWrap.call(pid, {:ice_role, []})
   end
 
-  @spec set_max_incoming_bitrate(t, integer) :: {:ok} | {:error, :terminated}
+  @spec set_max_incoming_bitrate(t, integer) :: {:ok} | NifWrap.call_error()
   def set_max_incoming_bitrate(%WebRtcTransport{pid: pid}, bitrate) do
     NifWrap.call(pid, {:set_max_incoming_bitrate, [bitrate]})
   end
 
-  @spec set_max_outgoing_bitrate(t, integer) :: {:ok} | {:error, :terminated}
+  @spec set_max_outgoing_bitrate(t, integer) :: {:ok} | NifWrap.call_error()
   def set_max_outgoing_bitrate(%WebRtcTransport{pid: pid}, bitrate) do
     NifWrap.call(pid, {:set_max_outgoing_bitrate, [bitrate]})
   end
 
-  @spec ice_state(t) :: String.t() | {:error, :terminated}
+  @spec ice_state(t) :: String.t() | NifWrap.call_error()
 
   @doc """
   Current ICE state.
@@ -358,7 +333,7 @@ defmodule Mediasoup.WebRtcTransport do
     NifWrap.call(pid, {:ice_state, []})
   end
 
-  @spec restart_ice(t) :: {:ok, ice_parameter} | {:error, :terminated}
+  @spec restart_ice(t) :: {:ok, ice_parameter} | NifWrap.call_error()
 
   @doc """
   Current ICE state.
@@ -368,7 +343,7 @@ defmodule Mediasoup.WebRtcTransport do
     NifWrap.call(pid, {:restart_ice, []})
   end
 
-  @spec ice_selected_tuple(t) :: String.t() | nil | {:error, :terminated}
+  @spec ice_selected_tuple(t) :: String.t() | nil | NifWrap.call_error()
   @doc """
   The selected transport tuple if ICE is in "connected" or "completed" state. It is undefined if ICE is not established (no working candidate pair was found).
   https://mediasoup.org/documentation/v3/mediasoup/api/#webRtcTransport-iceSelectedTuple
@@ -377,7 +352,7 @@ defmodule Mediasoup.WebRtcTransport do
     NifWrap.call(pid, {:ice_selected_tuple, []})
   end
 
-  @spec dtls_parameters(t) :: map | {:error, :terminated}
+  @spec dtls_parameters(t) :: map | NifWrap.call_error()
   @doc """
   Local DTLS parameters.
   https://mediasoup.org/documentation/v3/mediasoup/api/#webRtcTransport-dtlsParameters
@@ -386,7 +361,7 @@ defmodule Mediasoup.WebRtcTransport do
     NifWrap.call(pid, {:dtls_parameters, []})
   end
 
-  @spec dtls_state(t) :: String.t() | {:error, :terminated}
+  @spec dtls_state(t) :: String.t() | NifWrap.call_error()
   @doc """
   Current DTLS state.
   https://mediasoup.org/documentation/v3/mediasoup/api/#webRtcTransport-dtlsState
@@ -395,7 +370,7 @@ defmodule Mediasoup.WebRtcTransport do
     NifWrap.call(pid, {:dtls_state, []})
   end
 
-  @spec sctp_state(t) :: String.t() | {:error, :terminated}
+  @spec sctp_state(t) :: String.t() | NifWrap.call_error()
   @doc """
   Current SCTP state. Or undefined if SCTP is not enabled.
   https://mediasoup.org/documentation/v3/mediasoup/api/#webRtcTransport-sctpState
@@ -414,7 +389,7 @@ defmodule Mediasoup.WebRtcTransport do
     NifWrap.call(pid, {:get_stats, []})
   end
 
-  @spec dump(t) :: any | {:error, :terminated}
+  @spec dump(t) :: any | NifWrap.call_error()
   @doc """
   Dump internal stat for WebRtcTransport.
   """
@@ -429,7 +404,7 @@ defmodule Mediasoup.WebRtcTransport do
           | :on_dtls_state_change
           | :on_ice_selected_tuple_change
 
-  @spec event(t, pid, event_types :: [event_type]) :: {:ok} | {:error, :terminated}
+  @spec event(t, pid, event_types :: [event_type]) :: {:ok} | NifWrap.call_error()
   @doc """
   Starts observing event.
   """
