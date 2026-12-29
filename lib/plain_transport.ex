@@ -115,7 +115,7 @@ defmodule Mediasoup.PlainTransport do
     id
   end
 
-  @spec tuple(t) :: TransportTuple.t() | {:error, :terminated}
+  @spec tuple(t) :: TransportTuple.t() | NifWrap.call_error()
   @doc """
   The transport tuple. If RTCP-mux is enabled (rtcpMux is set), this tuple refers to both RTP and RTCP.
   https://mediasoup.org/documentation/v3/mediasoup/api/#plainTransport-tuple
@@ -136,7 +136,7 @@ defmodule Mediasoup.PlainTransport do
     end
   end
 
-  @spec sctp_parameters(t) :: map() | {:error, :terminated}
+  @spec sctp_parameters(t) :: map() | NifWrap.call_error()
   @doc """
   Local SCTP parameters. Or undefined if SCTP is not enabled.
   https://mediasoup.org/documentation/v3/mediasoup/api/#plainTransport-sctpParameters
@@ -145,7 +145,7 @@ defmodule Mediasoup.PlainTransport do
     NifWrap.call(pid, {:sctp_parameters, []})
   end
 
-  @spec sctp_state(t) :: String.t() | {:error, :terminated}
+  @spec sctp_state(t) :: String.t() | NifWrap.call_error()
   @doc """
   Current SCTP state. Or undefined if SCTP is not enabled.
   https://mediasoup.org/documentation/v3/mediasoup/api/#plainTransport-sctpState
@@ -154,7 +154,7 @@ defmodule Mediasoup.PlainTransport do
     NifWrap.call(pid, {:sctp_state, []})
   end
 
-  @spec srtp_parameters(t) :: map() | {:error, :terminated}
+  @spec srtp_parameters(t) :: map() | NifWrap.call_error()
   @doc """
   Local SRTP parameters representing the crypto suite and key material used to encrypt sending RTP and SRTP. Note that, if comedia mode is set, these local SRTP parameters may change after calling connect() with the remote SRTP parameters (to override the local SRTP crypto suite with the one given in connect().
   https://mediasoup.org/documentation/v3/mediasoup/api/#plainTransport-srtpParameters
@@ -166,7 +166,7 @@ defmodule Mediasoup.PlainTransport do
   # Mediasoup Plain Transport Methods
   # https://mediasoup.org/documentation/v3/mediasoup/api/#PlainTransport-methods
 
-  @spec get_stats(t) :: list(transport_stat) | {:error, :terminated}
+  @spec get_stats(t) :: list(transport_stat) | NifWrap.call_error()
   @doc """
   Returns current RTC statistics of the WebRTC transport.
   https://mediasoup.org/documentation/v3/mediasoup/api/#plainTransport-getStats
@@ -175,7 +175,7 @@ defmodule Mediasoup.PlainTransport do
     NifWrap.call(pid, {:get_stats, []})
   end
 
-  @spec connect(t, connect_option()) :: {:ok} | {:error, String.t() | :terminated}
+  @spec connect(t, connect_option()) :: {:ok} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Provides the plain transport with the endpoint parameters.
   https://mediasoup.org/documentation/v3/mediasoup/api/#plainTransport-connect
@@ -198,15 +198,11 @@ defmodule Mediasoup.PlainTransport do
   Tells whether the given PlainTransport is closed on the local node.
   """
   def closed?(%PlainTransport{pid: pid}) do
-    !Process.alive?(pid) ||
-      case NifWrap.call(pid, {:closed?, []}) do
-        {:error, :terminated} -> true
-        result -> result
-      end
+    NifWrap.closed?(pid)
   end
 
   @spec produce(t, Producer.Options.t() | map()) ::
-          {:ok, Producer.t()} | {:error, String.t() | :terminated}
+          {:ok, Producer.t()} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Instructs the router to receive audio or video RTP (or SRTP depending on the transport class). This is the way to inject media into mediasoup.
   https://mediasoup.org/documentation/v3/mediasoup/api/#transport-produce
@@ -220,7 +216,7 @@ defmodule Mediasoup.PlainTransport do
   end
 
   @spec consume(t, Consumer.Options.t() | map()) ::
-          {:ok, Consumer.t()} | {:error, String.t() | :terminated}
+          {:ok, Consumer.t()} | {:error, String.t()} | NifWrap.call_error()
   @doc """
   Instructs the router to send audio or video RTP (or SRTP depending on the transport class). This is the way to extract media from mediasoup.
   https://mediasoup.org/documentation/v3/mediasoup/api/#transport-consume
@@ -374,7 +370,7 @@ defmodule Mediasoup.PlainTransport do
           | :on_tuple
           | :on_sctp_state_change
 
-  @spec event(t, pid, event_types :: [event_type]) :: {:ok} | {:error, :terminated}
+  @spec event(t, pid, event_types :: [event_type]) :: {:ok} | NifWrap.call_error()
   @doc """
   Starts observing event.
   """

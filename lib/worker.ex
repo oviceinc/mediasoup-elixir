@@ -102,7 +102,7 @@ defmodule Mediasoup.Worker do
   @doc """
   Worker identifier.
   """
-  @spec id(t) :: String.t() | {:error, :terminated}
+  @spec id(t) :: String.t() | NifWrap.call_error()
   def id(pid) do
     NifWrap.call(pid, {:id, []})
   end
@@ -115,7 +115,7 @@ defmodule Mediasoup.Worker do
   end
 
   @spec create_router(t, Router.create_option()) ::
-          {:ok, Router.t()} | {:error} | {:error, :terminated}
+          {:ok, Router.t()} | {:error} | NifWrap.call_error()
   @doc """
     Creates a new router.
     https://mediasoup.org/documentation/v3/mediasoup/api/#worker-createRouter
@@ -129,7 +129,7 @@ defmodule Mediasoup.Worker do
   end
 
   @spec create_webrtc_server(t(), Mediasoup.WebRtcServer.Options.t()) ::
-          {:ok, WebRtcServer.t()} | {:error, :terminated}
+          {:ok, WebRtcServer.t()} | NifWrap.call_error()
   @doc """
     Creates a new WebRTC server.
     https://mediasoup.org/documentation/v3/mediasoup/api/#worker-createWebRtcServer
@@ -139,7 +139,7 @@ defmodule Mediasoup.Worker do
   end
 
   @spec update_settings(t, update_option) ::
-          {:ok} | {:error, String.t()} | {:error, :terminated}
+          {:ok} | {:error, String.t()} | NifWrap.call_error()
   @doc """
     Updates the worker settings in runtime. Just a subset of the worker settings can be updated.
     https://mediasoup.org/documentation/v3/mediasoup/api/#worker-updateSettings
@@ -160,7 +160,7 @@ defmodule Mediasoup.Worker do
     !Process.alive?(pid)
   end
 
-  @spec dump(t) :: map | {:error, :terminated}
+  @spec dump(t) :: map | NifWrap.call_error()
   @doc """
   Dump internal stat for Worker.
   """
@@ -171,7 +171,7 @@ defmodule Mediasoup.Worker do
   @type event_type ::
           :on_close
           | :on_dead
-  @spec event(t, pid, event_types :: [event_type]) :: :ok | {:error, :terminated}
+  @spec event(t, pid, event_types :: [event_type]) :: :ok | NifWrap.call_error()
   @doc """
   Starts observing event.
   """

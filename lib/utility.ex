@@ -84,7 +84,7 @@ defmodule Mediasoup.EventListener do
   end
 
   @type t() :: %__MODULE__{
-          listeners: %{pid() => %{event_types: [atom()], monitor_ref: reference(), tag: any()}}
+          listeners: %{pid() => %{event_types: [atom()], monitor_ref: reference()}}
         }
 
   @doc """
@@ -132,9 +132,10 @@ defmodule Mediasoup.EventListener do
     end
   end
 
+  @spec send(t(), atom(), term()) :: :ok
   def send(%__MODULE__{listeners: listeners}, event_name, message) do
-    for {listener, %{event_types: event_types}} <- listeners,
-        event_name in event_types,
-        do: send(listener, message)
+    Enum.each(listeners, fn {listener, %{event_types: event_types}} ->
+      if event_name in event_types, do: send(listener, message)
+    end)
   end
 end

@@ -125,6 +125,25 @@ defmodule WebRtcTransportTest do
              })
   end
 
+  test "listenIps keeps the port and both protocols without a preference", %{worker: worker} do
+    alias Mediasoup.{Router, WebRtcTransport, Worker}
+
+    {:ok, router} = Worker.create_router(worker, %{mediaCodecs: []})
+
+    {:ok, transport} =
+      Router.create_webrtc_transport(router, %{
+        listenIps: ["127.0.0.1"],
+        port: 10123,
+        enableUdp: true,
+        enableTcp: true
+      })
+
+    assert [
+             %{"protocol" => "udp", "port" => 10123},
+             %{"protocol" => "tcp", "port" => 10123}
+           ] = WebRtcTransport.ice_candidates(transport)
+  end
+
   test "create_succeeds", %{worker: worker} do
     IntegrateTest.WebRtcTransportTest.create_succeeds(worker)
   end
