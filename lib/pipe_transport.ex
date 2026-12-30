@@ -295,7 +295,13 @@ defmodule Mediasoup.PipeTransport do
   end
 
   @impl true
-  def init(state) do
+  def init(%{reference: reference} = state) do
+    Nif.pipe_transport_event(reference, self(), [
+      :on_close,
+      :on_tuple,
+      :on_sctp_state_change
+    ])
+
     {:ok, supervisor} = DynamicSupervisor.start_link(strategy: :one_for_one)
     {:ok, Map.merge(state, %{supervisor: supervisor, listeners: EventListener.new()})}
   end

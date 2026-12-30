@@ -2,6 +2,8 @@ use async_executor::{Executor, Task};
 use futures_lite::future;
 use mediasoup::worker_manager::WorkerManager;
 use std::future::Future;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, LazyLock};
 
 static EXECUTOR: LazyLock<Arc<Executor<'static>>> = LazyLock::new(|| {
@@ -24,6 +26,25 @@ static WORKER_MANAGER: LazyLock<Arc<WorkerManager>> = LazyLock::new(|| {
 
     Arc::new(WorkerManager::with_executor(executor))
 });
+
+type Job = Box<dyn FnOnce() + Send>;
+
+static ORDERED_JOBS: LazyLock<Sender<Job>> = LazyLock::new(|| {
+    let (sender, receiver) = channel::<Job>();
+    let builder = std::thread::Builder::new().name("ex-mediasoup-event".into());
+    let _ = builder.spawn(move || {
+        for job in receiver {
+            // A panic must not end the thread, as all later jobs would be lost.
+            let _ = catch_unwind(AssertUnwindSafe(job));
+        }
+    });
+    sender
+});
+
+/// Runs `job` on a single background thread, after all jobs before it.
+pub fn run_in_order(job: impl FnOnce() + Send + 'static) {
+    let _ = ORDERED_JOBS.send(Box::new(job));
+}
 
 pub fn worker_manager() -> Arc<WorkerManager> {
     WORKER_MANAGER.clone()

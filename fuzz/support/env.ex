@@ -24,8 +24,6 @@ defmodule Fuzz.Env do
   @answer_within 700
 
   def start_worker do
-    # A crash is found by `call/2`. Its log would only hide the reports.
-    Logger.configure(level: :none)
     {:ok, pid} = Worker.start_link(name: @worker)
     pid
   end

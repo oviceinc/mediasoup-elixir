@@ -14,8 +14,8 @@ The targets in `fuzz/` run with [kabeam](https://hex.pm/packages/kabeam). They c
 
 ```sh
 MIX_ENV=test mix fuzz.run --all --isolate --keep-going --max-time 60
-# Reproduce the known findings
-MIX_ENV=test mix fuzz.run produce_consume fuzz/artifacts/produce_consume
 ```
+
+`mix test` replays the inputs in `fuzz/artifacts/`, so commit those of the bugs that you fix.
 
 The code in the NIF does not count as coverage, so kabeam is only guided by the Elixir side.

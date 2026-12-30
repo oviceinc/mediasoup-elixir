@@ -404,23 +404,20 @@ defmodule Mediasoup.Router do
         from,
         %{reference: reference} = state
       ) do
-    option =
-      Map.update(option, :webrtc_server, nil, fn webrtc_server ->
-        if webrtc_server != nil do
-          Mediasoup.WebRtcServer.to_ref(option.webrtc_server)
-        else
-          nil
-        end
-      end)
-
-    case Nif.router_create_webrtc_transport_async(
-           reference,
-           option,
-           {:create_webrtc_transport, from}
-         ) do
-      :ok -> {:noreply, state}
+    # Nothing here may end the router, as that would close all of its transports.
+    with {:ok, webrtc_server} <- webrtc_server_ref(option.webrtc_server),
+         :ok <-
+           Nif.router_create_webrtc_transport_async(
+             reference,
+             %{option | webrtc_server: webrtc_server},
+             {:create_webrtc_transport, from}
+           ) do
+      {:noreply, state}
+    else
       error -> {:reply, error, state}
     end
+  rescue
+    e -> {:reply, {:raise_error, e}, state}
   end
 
   def handle_call(
@@ -513,6 +510,15 @@ defmodule Mediasoup.Router do
 
     Nif.router_close(reference)
     :ok
+  end
+
+  defp webrtc_server_ref(nil), do: {:ok, nil}
+
+  defp webrtc_server_ref(webrtc_server) do
+    {:ok, Mediasoup.WebRtcServer.to_ref(webrtc_server)}
+  catch
+    # The server may have been closed in the meantime.
+    :exit, _ -> {:error, :terminated}
   end
 
   defp get_node(%Router{pid: pid}) do

@@ -42,8 +42,11 @@ defmodule Mediasoup.NifWrap do
           )
           when function in @nif_keylist do
         try do
-          result = apply(Map.fetch!(@nif_map, function), [reference | arg] ++ [{function, from}])
-          {:noreply, state}
+          case apply(Map.fetch!(@nif_map, function), [reference | arg] ++ [{function, from}]) do
+            :ok -> {:noreply, state}
+            # The NIF did not start the operation, so no result message will follow.
+            error -> {:reply, error, state}
+          end
         rescue
           e -> {:reply, {:raise_error, e}, state}
         end
