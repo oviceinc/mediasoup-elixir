@@ -53,7 +53,8 @@ defmodule MediasoupElixir.MixProject do
       # global_flags used in local_cluster
       {:global_flags, "~> 1.0", only: :test},
       {:credo, "~> 1.6", only: [:dev, :test], runtime: false},
-      {:ex_doc, "~> 0.40", only: :dev, runtime: false}
+      {:ex_doc, "~> 0.40", only: :dev, runtime: false},
+      {:kabeam, "~> 0.7", only: [:dev, :test], runtime: false}
     ]
   end
 
