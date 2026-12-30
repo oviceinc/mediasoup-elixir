@@ -29,3 +29,6 @@ mediasoup_elixir-*.tar
 .vscode
 .idea
 
+
+# Inputs found by kabeam
+/fuzz/corpus/
